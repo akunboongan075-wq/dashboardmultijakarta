@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SOP - Reconcile</title>
+<script src="supabase.js"></script>
+<script src="supa.js"></script>
+<style>
+:root{color-scheme:dark;--bg:#12151C;--card:#1B1F2B;--line:#333B4E;--sub:#232838;--text:#F3F4F7;--head:#FFFFFF;--muted:#BCC3D4;--green:#4ADE9C}
+:root.soft{color-scheme:light;--bg:#F3F5F9;--card:#FFFFFF;--line:#E3E7EF;--sub:#EDF0F6;--text:#2B303B;--head:#12151C;--muted:#5C6375;--green:#0F9D66}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);min-height:100vh;color:var(--text);font:14px/1.45 'Plus Jakarta Sans','Manrope',-apple-system,'Segoe UI',sans-serif;padding:14px}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+h1{font-size:20px;color:var(--head)}header small{color:var(--green);font-weight:800}
+h2{font-size:15px;color:var(--head)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
+.head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;align-items:start}
+button,input,select,textarea{font:inherit;color:var(--text)}
+button{border:0;border-radius:10px;min-height:42px;padding:8px 14px;font-weight:700;cursor:pointer;background:#2563eb;color:#fff}
+button:disabled{opacity:.4;cursor:default}
+.full{width:100%;margin-top:10px}
+input,select,textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:9px;background:var(--sub)}
+#month{width:auto}
+textarea{min-height:240px;font:12px/1.6 ui-monospace,monospace}
+#days{display:flex;flex-wrap:wrap;gap:6px}
+#days button{width:40px;min-height:40px;padding:0;background:var(--sub);color:var(--muted)}
+#days .sent{background:#0f8a5f;color:#fff}#days .draft{background:#ffc400;color:#3b2a00}
+#days .on{outline:2px solid #2563eb;outline-offset:1px}
+.muted{color:var(--muted);font-size:12px;margin-top:8px}
+label{display:block;font-weight:700;font-size:12px;margin:8px 0 3px}
+.auto{display:flex;gap:8px;align-items:center}.auto input{width:auto}
+</style>
+<script>
+function theme(){var s=true;try{s=localStorage.getItem('dashboardDailySalesTheme_v1')!=='dark'}catch(e){}document.documentElement.classList.toggle('soft',s)}
+theme();addEventListener('storage',theme);
+</script>
+</head>
+<body>
+<header><div><small>SOP</small><h1>Reconcile</h1><div>Cocokkan PDF POS dengan Excel, lalu kirim email</div></div><button id="tpl">Template Excel</button></header>
+<section class="card">
+  <div class="head"><h2>Status bulan ini</h2><input type="month" id="month" aria-label="Bulan"></div>
+  <div id="days"></div>
+  <div class="muted" id="sum" role="status"></div>
+  <details><summary class="muted">Pengaturan pengiriman email</summary>
+    <label for="url">URL Web App (Google Apps Script)</label><input id="url" type="url">
+    <label for="pin">PIN</label><input id="pin" type="password">
+    <label for="toko">Nama toko</label><input id="toko">
+  </details>
+</section>
+<div class="cols">
+  <div>
+    <section class="card"><div class="head"><h2>1. File PDF POS</h2></div><input type="file" id="pdf" accept=".pdf" aria-label="File PDF POS"><button class="full" id="bPdf">Analisis PDF</button></section>
+    <section class="card"><div class="head"><h2>2. File Excel</h2></div><input type="file" id="xls" accept=".xlsx,.xls" aria-label="File Excel"><button class="full" id="bXls">Proses Excel</button></section>
+  </div>
+  <section class="card">
+    <div class="head"><h2>3. Draft email</h2><b id="state" class="muted">Menunggu langkah 1 & 2</b></div>
+    <textarea id="draft" aria-label="Draft email" placeholder="Draft email muncul di sini setelah PDF dan Excel diproses."></textarea>
+    <label class="auto"><input type="checkbox" id="auto"> Kirim otomatis bila semua angka cocok</label>
+    <button class="full" id="send" disabled>Kirim laporan via email</button>
+  </section>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+<script>
+var $=function(i){return document.getElementById(i)};
+var lines=null,rows=null,match=false,status={},busy=false;
+var today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(new Date());
+var day=today;$('month').value=today.slice(0,7);
+['url','pin','toko','auto'].forEach(function(id){
+  var e=$(id),k='sop_'+id;
+  try{var v=localStorage.getItem(k);if(v!==null){if(id==='auto')e.checked=v==='1';else e.value=v}}catch(x){}
+  e.addEventListener('change',function(){try{localStorage.setItem(k,id==='auto'?(e.checked?'1':'0'):e.value)}catch(x){}if(id!=='auto')loadStatus()});
+});
+function api(data){
+  if(!$('url').value)return Promise.reject(new Error('URL Web App belum diisi di Pengaturan'));
+  data.pin=$('pin').value;data.toko=$('toko').value;
+  return fetch($('url').value,{method:'POST',body:JSON.stringify(data)}).then(function(r){return r.json()}).then(function(j){if(!j.ok)throw new Error(j.error);return j});
+}
+function calendar(){
+  var m=$('month').value,p=m.split('-'),n=new Date(+p[0],+p[1],0).getDate(),h='',c={sent:0,draft:0};
+  for(var i=1;i<=n;i++){
+    var d=m+'-'+String(i).padStart(2,'0'),s=status[d]||'';if(s)c[s]++;
+    h+='<button data-d="'+d+'" class="'+s+(d===day?' on':'')+'">'+i+'</button>';
+  }
+  $('days').innerHTML=h;
+  $('sum').textContent=c.sent+' terkirim · '+c.draft+' draft · '+(n-c.sent-c.draft)+' belum ada · dipilih '+day;
+}
+function loadStatus(){
+  status={};calendar();if(!$('url').value)return;
+  api({action:'status',month:$('month').value}).then(function(j){status=j.status;calendar()}).catch(function(e){$('sum').textContent='Status gagal dimuat: '+e.message});
+}
+$('month').onchange=function(){day=this.value+'-01';reset();loadStatus()};
+$('days').onclick=function(e){var d=e.target.dataset.d;if(d){day=d;reset();calendar()}};
+function reset(){lines=rows=null;match=false;$('pdf').value=$('xls').value=$('draft').value='';$('send').disabled=true;$('state').textContent='Menunggu langkah 1 & 2'}
+
+function num(s){s=String(s).trim();var neg=/^-|^\(/.test(s);var v=Number(s.replace(/[.,]\d{2}\)?$/,'').replace(/\D/g,''))||0;return neg?-v:v}
+var rp=function(v){return 'Rp '+v.toLocaleString('id-ID')};
+$('bPdf').onclick=async function(){
+  var f=$('pdf').files[0];if(!f)return $('state').textContent='Pilih file PDF dulu';
+  try{
+    pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+    var doc=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise,out=[];
+    for(var i=1;i<=doc.numPages;i++){
+      var items=(await (await doc.getPage(i)).getTextContent()).items,by={};
+      items.forEach(function(t){var y=Math.round(t.transform[5]/3);(by[y]=by[y]||[]).push(t)});
+      Object.keys(by).sort(function(a,b){return b-a}).forEach(function(y){out.push(by[y].sort(function(a,b){return a.transform[4]-b.transform[4]}).map(function(t){return t.str}).join(' '))});
+    }
+    lines=out;$('state').textContent=out.join('').trim()?'PDF terbaca':'PDF tidak berisi teks (hasil scan?)';compare();
+  }catch(e){$('state').textContent='PDF gagal dibaca: '+e.message}
+};
+$('bXls').onclick=async function(){
+  var f=$('xls').files[0];if(!f)return $('state').textContent='Pilih file Excel dulu';
+  try{
+    var wb=XLSX.read(await f.arrayBuffer()),a=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:''});
+    rows=a.slice(1).filter(function(r){return String(r[0]).trim()&&r[1]!==''}).map(function(r){return{name:String(r[0]).trim(),val:typeof r[1]==='number'?Math.round(r[1]):num(r[1])}});
+    $('state').textContent='Excel terbaca: '+rows.length+' baris';compare();
+  }catch(e){$('state').textContent='Excel gagal dibaca: '+e.message}
+};
+function compare(){
+  if(!lines||!rows||!rows.length)return;
+  match=true;
+  var body=rows.map(function(r){
+    var key=r.name.toLowerCase();
+    var line=lines.find(function(l){var x=l.toLowerCase().trim();return x.indexOf(key)===0&&/^[\s:]*(rp\.?)?\s*[-(\d]/.test(x.slice(key.length))});
+    var found=line&&line.slice(line.toLowerCase().indexOf(key)+key.length).match(/\(?-?\d[\d.,]*\)?/g);
+    if(!found){match=false;return '- '+r.name+': Excel '+rp(r.val)+' | TIDAK DITEMUKAN di PDF'}
+    var p=num(found[found.length-1]),diff=r.val-p;if(diff)match=false;
+    return '- '+r.name+': POS '+rp(p)+' | Excel '+rp(r.val)+' | '+(diff?'SELISIH '+rp(diff):'COCOK');
+  });
+  $('draft').value='Dear Tim,\n\nBerikut hasil rekonsiliasi '+($('toko').value||'toko')+' tanggal '+day+':\n\n'+body.join('\n')+'\n\nKesimpulan: '+(match?'semua cocok.':'ada selisih / data yang perlu dicek.')+'\n\nTerima kasih.';
+  $('send').disabled=false;$('state').textContent=match?'Cocok':'Perlu dicek';
+  if(match&&$('auto').checked&&status[day]!=='sent')send();
+  else if(status[day]!=='sent')api({action:'draft',date:day}).then(function(){status[day]='draft';calendar()}).catch(function(){});
+}
+function b64(f){return new Promise(function(res,rej){var r=new FileReader();r.onload=function(){res({name:f.name,type:f.type||'application/octet-stream',data:r.result.split(',')[1]})};r.onerror=rej;r.readAsDataURL(f)})}
+async function send(){
+  if(busy)return;
+  var again=status[day]==='sent';
+  if(again&&!confirm('Laporan '+day+' sudah terkirim. Kirim lagi?'))return;
+  busy=true;$('send').disabled=true;$('state').textContent='Mengirim...';
+  try{
+    var files=await Promise.all([$('pdf').files[0],$('xls').files[0]].map(b64));
+    await api({action:'send',date:day,force:again,body:$('draft').value,files:files});
+    status[day]='sent';calendar();$('state').textContent='Email terkirim';
+  }catch(e){$('state').textContent='Gagal kirim: '+e.message;$('send').disabled=false}
+  busy=false;
+}
+$('send').onclick=send;
+$('tpl').onclick=function(){
+  var wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['Metode Pembayaran','Nominal'],['Cash',''],['BCA - QRIS',''],['BCA - 0% 12 BLN','']]),'Recon');
+  XLSX.writeFile(wb,'Template_Recon.xlsx');
+};
+loadStatus();
+</script>
+</body>
+</html>

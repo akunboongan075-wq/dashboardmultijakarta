@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Dashboard">
+<meta name="theme-color" content="#F3F5F9">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<title>Dashboard Multi Brand Jakarta</title>
+<script>window.SB_SHELL=true;</script>
+<script src="supabase.js"></script>
+<script src="supa.js"></script>
+<script>
+  /* Tema sama & tersinkron dengan dashboard.html (kunci penyimpanan sama). Bawaan: terang. */
+  var THEME_KEY='dashboardDailySalesTheme_v1';
+  function getTheme(){ try{ return localStorage.getItem(THEME_KEY)==='dark'?'dark':'soft'; }catch(e){ return 'soft'; } }
+  document.documentElement.classList.toggle('soft', getTheme()==='soft');
+</script>
+<style>
+  :root{--bg:#12151C;--card:#1B1F2B;--border:#333B4E;--sub:#232838;--track2:#353C50;--green:#4ADE9C;--blue:#6FA6FF;
+    --text:#F3F4F7;--text-strong:#FFFFFF;--text-mid:#D3D7E0;--muted:#BCC3D4;--muted-2:#8F97AB;--shadow:0 10px 28px rgba(0,0,0,.45);}
+  :root.soft{--bg:#F3F5F9;--card:#FFFFFF;--border:#E3E7EF;--sub:#EDF0F6;--track2:#D8DEEA;--green:#0F9D66;--blue:#3568C9;
+    --text:#2B303B;--text-strong:#12151C;--text-mid:#3E4452;--muted:#5C6375;--muted-2:#8A91A1;--shadow:0 10px 24px rgba(20,30,60,.10);}
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;overflow:hidden;}
+  body{font-family:'Plus Jakarta Sans','Manrope',-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;background:var(--bg);color:var(--text);display:flex;height:100vh;height:100dvh;-webkit-font-smoothing:antialiased;}
+  aside{width:264px;flex:none;background:var(--card);border-right:1px solid var(--border);padding:calc(18px + env(safe-area-inset-top,0px)) 16px calc(14px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:4px;overflow-y:auto;}
+  .brand{display:flex;align-items:center;gap:12px;padding:0 6px 18px;}
+  .brand img{width:44px;height:44px;border-radius:12px;}
+  .brand b{display:block;font-size:19px;font-weight:800;}
+  .brand span{display:block;color:var(--green);font-weight:700;font-size:12px;}
+  .lbl{font-size:11px;font-weight:800;letter-spacing:1px;color:var(--muted-2);margin:4px 12px 6px;}
+  .nav{display:flex;align-items:center;gap:12px;min-height:46px;flex:none;padding:10px 14px;border-radius:14px;color:var(--text-mid);text-decoration:none;font-weight:700;font-size:14px;}
+  .nav i{font-style:normal;width:22px;text-align:center;font-size:16px;}
+  .nav:hover{background:var(--sub);color:var(--text-strong);}
+  .nav.on{background:var(--track2);color:var(--text-strong);box-shadow:inset 3px 0 0 var(--blue);}
+  .nav.soon{opacity:.45;pointer-events:none;}
+  .nav small{margin-left:auto;font-size:9px;font-weight:800;background:var(--sub);padding:2px 7px;border-radius:99px;color:var(--muted);}
+  #submenu{display:none;flex-direction:column;gap:2px;margin:2px 0 6px 18px;padding-left:8px;border-left:1px solid var(--border);flex:none;}
+  body.sales #submenu{display:flex;}
+  #submenu button{font:700 12.5px/1.3 inherit;font-family:inherit;display:flex;align-items:center;gap:8px;text-align:left;min-height:34px;padding:6px 10px;border:0;border-radius:10px;background:none;color:var(--text-mid);cursor:pointer;}
+  #submenu button:hover{background:var(--sub);color:var(--text-strong);}
+  #submenu button.on{background:var(--sub);color:var(--blue);}
+  #installBtn{margin-top:auto;flex:none;font-family:inherit;font-weight:800;font-size:14px;background:#2563eb;color:#fff;border:0;border-radius:14px;min-height:50px;cursor:pointer;}
+  #installBtn[hidden]{display:none;}
+  main{flex:1;min-width:0;display:flex;flex-direction:column;gap:14px;padding:calc(18px + env(safe-area-inset-top,0px)) 22px calc(18px + env(safe-area-inset-bottom,0px));}
+  .top{display:flex;align-items:center;gap:14px;flex:none;}
+  .top .t{flex:1;min-width:0;}
+  h1{font-size:clamp(17px,2.6vw,24px);font-weight:800;line-height:1.2;}
+  .sub{color:var(--muted);font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .sub b{color:var(--green);}
+  .btn{flex:none;width:44px;height:44px;border-radius:14px;border:1px solid var(--border);background:var(--sub);color:var(--text-strong);font-size:20px;cursor:pointer;line-height:1;}
+  .btn:hover{border-color:var(--blue);}
+  #menuBtn,#backBtn{display:none;}
+  body.sales #backBtn,body.olah #backBtn,body.stokbot #backBtn,body.sop #backBtn{display:block;}
+  body.sales .sub,body.olah .sub,body.stokbot .sub,body.sop .sub{display:none;}
+  .panel{flex:1;min-height:0;background:var(--bg);color:var(--text);border-radius:18px;border:1px solid var(--border);overflow:hidden;position:relative;}
+  #home{position:absolute;inset:0;overflow-y:auto;padding:22px;}
+  #frame,#frameOlah,#frameStok,#frameSop{position:absolute;inset:0;width:100%;height:100%;border:0;visibility:hidden;}
+  body.sales #home,body.olah #home,body.stokbot #home,body.sop #home{display:none;}
+  body.sales #frame,body.olah #frameOlah,body.stokbot #frameStok,body.sop #frameSop{visibility:visible;}
+  .chip{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--border);background:var(--card);border-radius:999px;padding:7px 14px;font-weight:700;font-size:12px;}
+  h2{font-size:13px;font-weight:800;color:var(--green);margin:22px 0 12px;}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;}
+  .tile{background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:16px;padding:18px;text-decoration:none;display:block;min-height:160px;position:relative;box-shadow:var(--shadow);}
+  .tile:hover{border-color:var(--blue);}
+  .tile .ic{width:52px;height:52px;border-radius:12px;background:var(--sub);display:grid;place-items:center;font-size:24px;margin-bottom:14px;}
+  .tile h3{font-size:16px;font-weight:800;color:var(--text-strong);margin-bottom:6px;}
+  .tile p{color:var(--muted);font-size:12px;line-height:1.5;}
+  .tile.soon{opacity:.45;pointer-events:none;}
+  #shade{display:none;}
+  @media (max-width:820px){
+    aside{position:fixed;z-index:20;top:0;bottom:0;left:0;transform:translateX(-100%);transition:transform .2s;}
+    body.open aside{transform:none;}
+    body.open #shade{display:block;position:fixed;inset:0;z-index:19;background:rgba(0,0,0,.5);}
+    #menuBtn{display:block;}
+    body.sales #backBtn,body.olah #backBtn,body.stokbot #backBtn,body.sop #backBtn{display:none;}
+    main{padding-left:8px;padding-right:8px;gap:10px;}
+    .panel{border-radius:14px;}
+    #home{padding:14px;}
+  }
+  /* Tampilan padat & sekat rapi */
+  :root{color-scheme:dark;} :root.soft{color-scheme:light;}
+  aside{width:228px;padding-left:10px;padding-right:10px;gap:2px;scrollbar-width:thin;scrollbar-color:var(--track2) transparent;}
+  .brand{padding:0 6px 10px;margin-bottom:6px;border-bottom:1px solid var(--border);}
+  .brand img{width:38px;height:38px;border-radius:10px;}
+  .brand b{font-size:17px;}
+  .nav{min-height:38px;padding:7px 12px;border-radius:10px;font-size:13px;}
+  #submenu{margin-bottom:4px;gap:1px;}
+  #submenu button{min-height:29px;padding:4px 9px;}
+  #installBtn{min-height:40px;border-radius:10px;font-size:13px;}
+  main{gap:8px;padding:calc(10px + env(safe-area-inset-top,0px)) 10px calc(10px + env(safe-area-inset-bottom,0px));}
+  .top{gap:10px;padding:0 2px;}
+  h1{font-size:clamp(15px,1.7vw,19px);}
+  .btn{width:36px;height:36px;border-radius:10px;font-size:17px;}
+  .panel{border-radius:12px;}
+  @media (max-width:820px){ aside{width:250px;} main{padding-left:6px;padding-right:6px;} }
+  #bawah{margin-top:auto;flex:none;display:flex;flex-direction:column;gap:8px;padding-top:8px;}
+  #exitBtn{font:800 13px inherit;font-family:inherit;min-height:40px;border-radius:10px;border:1px solid var(--border);background:var(--sub);color:var(--text-strong);cursor:pointer;}
+</style>
+</head>
+<body>
+<aside>
+  <div class="brand"><img src="icon-192.png" alt=""><div><b>Dashboard</b><span>Multi Brand Jakarta</span></div></div>
+  <div class="lbl">MENU</div>
+  <div id="menu" style="display:contents"></div>
+  <div id="bawah"><button id="installBtn" type="button">📲 Instal Aplikasi</button><button id="exitBtn" type="button">🚪 Keluar Aplikasi</button></div>
+</aside>
+<div id="shade"></div>
+<main>
+  <div class="top">
+    <button class="btn" id="menuBtn" type="button" aria-label="Buka menu">☰</button>
+    <button class="btn" id="backBtn" type="button" aria-label="Kembali ke beranda">←</button>
+    <div class="t"><h1 id="title"></h1><div class="sub" id="subtitle"></div></div>
+    <button class="btn" id="themeBtn" type="button"></button>
+  </div>
+  <div class="panel">
+    <div id="home">
+      <span class="chip" id="tgl">📅</span>
+      <h2>MENU UTAMA</h2>
+      <div class="grid" id="grid"></div>
+    </div>
+    <iframe id="frame" title="Dashboard Sales"></iframe>
+    <iframe id="frameOlah" title="Olah Data"></iframe>
+    <iframe id="frameStok" title="Stokbot"></iframe>
+    <iframe id="frameSop" title="SOP Reconcile"></iframe>
+  </div>
+</main>
+<script>
+/* Daftar menu. Untuk menambah dashboard baru: tambahkan satu baris { ... } di bawah ini.
+   href = nama file di folder yang sama (kosongkan / soon:true bila belum tersedia). */
+var MENUS = [
+  { id:'home', icon:'🏠', title:'Beranda', home:true },
+  { id:'sales', icon:'📊', title:'Dashboard Sales', desc:'Pencapaian, brand, store, top 10, payment', href:'dashboard.html' },
+  { id:'olah', icon:'🗂️', title:'Olah Data', desc:'Stock opname harian: upload Excel, cetak & unduh', href:'olah-data.html' },
+  { id:'sop', icon:'✅', title:'SOP', desc:'Reconcile: cocokkan PDF POS dengan Excel, lalu kirim email', href:'sop.html' },
+  { id:'stokbot', icon:'📦', title:'Stokbot', desc:'Cari stok per produk, IMEI, area & toko', href:'stokbot.html' }
+];
+var menu=document.getElementById('menu'), grid=document.getElementById('grid');
+MENUS.forEach(function(m){
+  var a=document.createElement('a'); a.className='nav'+(m.home?' on':'')+(m.soon?' soon':'');
+  a.href=m.soon?'#':'#'+m.id; a.id='nav-'+m.id;
+  a.innerHTML='<i>'+m.icon+'</i><span>'+m.title+'</span>'+(m.soon?'<small>Segera</small>':'');
+  menu.appendChild(a);
+  if(m.id==='sales'){ var sm=document.createElement('div'); sm.id='submenu'; menu.appendChild(sm); }
+  if(m.home) return;
+  var t=document.createElement('a'); t.className='tile'+(m.soon?' soon':''); t.href=m.soon?'#':'#'+m.id;
+  t.innerHTML='<div class="ic">'+m.icon+'</div><h3>'+m.title+'</h3><p>'+m.desc+(m.soon?' (segera hadir)':'')+'</p>';
+  grid.appendChild(t);
+});
+var themeBtn=document.getElementById('themeBtn');
+function paintTheme(){ var soft=getTheme()==='soft'; document.querySelector('meta[name="theme-color"]').content=soft?'#F3F5F9':'#12151C'; themeBtn.textContent=soft?'☁️':'🌙'; themeBtn.title=soft?'Ganti ke mode gelap':'Ganti ke mode terang'; themeBtn.setAttribute('aria-label',themeBtn.title); }
+themeBtn.onclick=function(){
+  var next=getTheme()==='soft'?'dark':'soft';
+  try{ localStorage.setItem(THEME_KEY,next); }catch(e){}
+  document.documentElement.classList.toggle('soft',next==='soft'); paintTheme();
+  if(frame.getAttribute('src')) frame.contentWindow.location.reload();
+};
+paintTheme();
+var d=new Date(), h=Number(new Intl.DateTimeFormat('en-GB',{hour:'numeric',hour12:false,timeZone:'Asia/Jakarta'}).format(d));
+var salam='Selamat '+(h<11?'pagi':h<15?'siang':h<18?'sore':'malam');
+document.getElementById('tgl').textContent='📅 '+d.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Jakarta'});
+
+/* ===== Buka menu di samping sidebar (halaman utama tetap tampil) ===== */
+var frame=document.getElementById('frame'), body=document.body, observer=null;
+function route(){
+  if(!window.SB||!SB.authed) return;
+  var page=location.hash==='#sales'?'sales':location.hash==='#olah'?'olah':location.hash==='#stokbot'?'stokbot':location.hash==='#sop'?'sop':'home';
+  body.classList.toggle('sales',page==='sales'); body.classList.toggle('olah',page==='olah'); body.classList.toggle('stokbot',page==='stokbot'); body.classList.toggle('sop',page==='sop'); body.classList.remove('open');
+  ['home','sales','olah','stokbot','sop'].forEach(function(id){ document.getElementById('nav-'+id).classList.toggle('on',id===page); });
+  document.getElementById('title').textContent=page==='sales'?'DASHBOARD MULTIBRAND JAKARTA':page==='olah'?'STOCK OPNAME HARIAN':page==='stokbot'?'STOKBOT':page==='sop'?'SOP':'Dashboard Multi Brand Jakarta';
+  document.getElementById('subtitle').textContent=page==='home'?salam:'';
+  // tiap halaman dimuat sekali lalu disimpan, jadi file yang sudah di-upload tidak hilang saat pindah menu
+  if(page==='sales' && !frame.getAttribute('src')) frame.src='dashboard.html?embed=1';
+  var stok=document.getElementById('frameStok');
+  if(page==='stokbot' && !stok.getAttribute('src')) stok.src='stokbot.html?embed=1';
+  var sop=document.getElementById('frameSop');
+  if(page==='sop' && !sop.getAttribute('src')) sop.src='sop.html';
+  var olah=document.getElementById('frameOlah');
+  if(page==='olah' && !olah.getAttribute('src')) olah.src='olah-data.html?embed=1';
+}
+/* Sub-menu = salinan menu dari dalam dashboard */
+function copyMenu(){
+  var box=document.getElementById('submenu'), src=frame.contentDocument.querySelectorAll('#sidenav button');
+  box.textContent='';
+  Array.prototype.slice.call(src,2).forEach(function(o){
+    var x=document.createElement('button'); x.type='button'; x.textContent=o.querySelector('i').textContent+' '+o.title;
+    x.className=o.classList.contains('on')?'on':'';
+    x.onclick=function(){ o.click(); body.classList.remove('open'); };
+    box.appendChild(x);
+  });
+}
+frame.addEventListener('load',function(){
+  var nav=frame.contentDocument && frame.contentDocument.getElementById('sidenav'); if(!nav) return;
+  if(observer) observer.disconnect();
+  observer=new MutationObserver(copyMenu); observer.observe(nav,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
+  copyMenu();
+});
+document.getElementById('backBtn').onclick=function(){ location.hash='home'; };
+document.getElementById('menuBtn').onclick=function(){ body.classList.add('open'); };
+document.getElementById('shade').onclick=function(){ body.classList.remove('open'); };
+window.addEventListener('hashchange',route);
+SB.requireLogin().then(function(){ route(); });
+</script>
+<script>
+/* Keluar: coba tutup jendela. Browser sering menolak, jadi tampilkan layar "sudah keluar". */
+document.getElementById('exitBtn').onclick=function(){
+  if(!confirm('Keluar dari aplikasi?')) return;
+  SB.logout().then(function(){ location.href=location.pathname; });
+};
+</script>
+<script id="pwa-install">
+/* Tombol "Instal Aplikasi" (di sidebar). Android/Chrome: pasang langsung. iPhone/lainnya: tampil petunjuk. */
+(function(){
+  if (matchMedia('(display-mode: standalone)').matches || navigator.standalone === true) return void (document.getElementById('installBtn').hidden=true);   // sudah berupa aplikasi
+  if (/claudeusercontent\.com$/.test(location.hostname)) return;   // pratinjau
+  var dp = null, ua = navigator.userAgent, isIOS = /iphone|ipad|ipod/i.test(ua), isAndroid = /android/i.test(ua);
+  var btn=document.getElementById('installBtn');
+  function hide(){ btn.hidden=true; }
+  btn.onclick=function(){
+    if (dp){ dp.prompt(); dp.userChoice.then(function(){ dp = null; hide(); }, function(){}); }
+    else help();
+  };
+  function help(){
+    var t = isIOS ? 'Buka lewat <b>Safari</b>, ketuk tombol <b>Bagikan</b> (kotak dengan panah ke atas), lalu pilih <b>“Tambah ke Layar Utama”</b>.'
+          : isAndroid ? 'Ketuk menu <b>⋮</b> (pojok kanan atas Chrome), lalu pilih <b>“Instal aplikasi”</b> atau <b>“Tambahkan ke layar utama”</b>.'
+          : 'Klik ikon <b>Install</b> di ujung kanan bilah alamat Chrome/Edge, atau menu <b>⋮</b> → <b>Instal Dashboard</b>.';
+    var o = document.createElement('div');
+    o.style.cssText = 'position:fixed;inset:0;z-index:9100;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:20px;';
+    o.innerHTML = '<div style="background:#fff;color:#1a2233;border-radius:14px;max-width:340px;padding:20px;font:14px/1.5 system-ui,sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.4)"><div style="font-weight:800;font-size:16px;margin-bottom:8px">Instal Dashboard</div><div>'+t+'</div><button type="button" style="margin-top:14px;width:100%;background:#2563eb;color:#fff;border:0;border-radius:10px;padding:10px;font-weight:700;font-size:14px">Mengerti</button></div>';
+    o.onclick = function(e){ if (e.target === o || e.target.tagName === 'BUTTON') o.remove(); };
+    document.body.appendChild(o);
+  }
+  window.addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); dp = e; btn.hidden = false; });
+  window.addEventListener('appinstalled', function(){ dp = null; hide(); });
+})();
+</script>
+<script>if("serviceWorker"in navigator&&!/claudeusercontent\.com$/.test(location.hostname))window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})});</script>
+</body>
+</html>
