@@ -21,11 +21,42 @@
   });
   var SB = window.SB = { client: sb, bucket: BUCKET, authed: false, role: null, nama: null };
 
+  /* ---------- Keluar otomatis bila tidak dipakai ---------- */
+  var BATAS_DIAM = 5 * 60 * 1000;                 // 5 menit; ubah angka 5 bila perlu
+  var KUNCI_AKTIF = 'dashboardLastActive_v1', KUNCI_HABIS = 'dashboardIdleOut_v1';
+  var simpanTerakhir = 0, sedangKeluar = false;
+  function baca(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function tulis(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} }
+  function kedaluwarsa() { var t = Number(baca(KUNCI_AKTIF)); return t > 0 && Date.now() - t > BATAS_DIAM; }
+  function catatAktif() { simpanTerakhir = Date.now(); tulis(KUNCI_AKTIF, String(simpanTerakhir)); }
+  function cekDiam() {
+    if (!SB.authed || sedangKeluar || window !== window.top || !kedaluwarsa()) return;
+    sedangKeluar = true;
+    document.documentElement.style.visibility = 'hidden';   // data langsung disembunyikan
+    tulis(KUNCI_HABIS, '1');
+    SB.logout().then(function () { location.reload(); });
+  }
+  function adaAktivitas() {
+    if (!SB.authed) return;
+    if (kedaluwarsa()) return cekDiam();           // sudah lewat batas: jangan diperpanjang
+    if (Date.now() - simpanTerakhir > 2000) catatAktif();
+  }
+  ['pointerdown', 'pointermove', 'keydown', 'touchstart', 'touchmove', 'wheel', 'scroll', 'input'].forEach(function (n) {
+    window.addEventListener(n, adaAktivitas, { capture: true, passive: true });
+  });
+  setInterval(cekDiam, 5000);
+  document.addEventListener('visibilitychange', cekDiam);
+  window.addEventListener('focus', cekDiam);
+
   /* ---------- Cek login + peran (dicek ke server, bukan hanya ke browser) ---------- */
   SB.verify = async function () {
     try {
       var s = await sb.auth.getSession();
       if (!s.data || !s.data.session) return { ok: false, why: 'login' };
+      if (kedaluwarsa()) {                          // aplikasi ditutup / ditinggal lebih dari batas
+        tulis(KUNCI_HABIS, '1'); await SB.logout();
+        return { ok: false, why: 'login' };
+      }
       var u = await sb.auth.getUser();
       if (u.error || !u.data || !u.data.user) {
         return { ok: false, why: u.error && !u.error.status ? 'jaringan' : 'login' };
@@ -33,6 +64,7 @@
       var p = await sb.from('profiles').select('peran,nama').eq('id', u.data.user.id).maybeSingle();
       if (p.error || !p.data || ALLOWED.indexOf(p.data.peran) < 0) return { ok: false, why: 'akses' };
       SB.authed = true; SB.role = p.data.peran; SB.nama = p.data.nama;
+      catatAktif(); tulis(KUNCI_HABIS, null);
       return { ok: true };
     } catch (e) {
       return { ok: false, why: 'jaringan' };
@@ -124,7 +156,8 @@
       SB.verify().then(function (v) {
         if (v.ok) return selesai(null);
         var awal = v.why === 'akses' ? 'Akun ini belum diberi akses. Hubungi admin.' :
-                   v.why === 'jaringan' ? 'Tidak bisa menghubungi server. Periksa koneksi internet.' : '';
+                   v.why === 'jaringan' ? 'Tidak bisa menghubungi server. Periksa koneksi internet.' :
+                   baca(KUNCI_HABIS) ? 'Tidak digunakan selama 5 menit. Silakan masuk kembali.' : '';
         if (v.why === 'akses') SB.logout();
         var ui = buildLogin(awal);
         ui.form.addEventListener('submit', async function (e) {
@@ -137,6 +170,7 @@
             ui.msg.textContent = r.error.status ? 'Email atau password salah.' : 'Tidak bisa menghubungi server. Periksa koneksi internet.';
             return;
           }
+          tulis(KUNCI_AKTIF, null);                  // login baru: hitung waktu dari nol
           var v2 = await SB.verify();
           if (!v2.ok) {
             await SB.logout();
