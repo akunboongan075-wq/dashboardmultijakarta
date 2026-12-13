@@ -100,9 +100,16 @@
   .panel{border-radius:12px;}
   @media (max-width:820px){ aside{width:250px;} main{padding-left:6px;padding-right:6px;} }
   #bawah{margin-top:auto;flex:none;display:flex;flex-direction:column;gap:8px;padding-top:8px;}
-  /* Sembunyikan sidebar (layar lebar) */
+  /* Sidebar mini: hanya ikon (layar lebar) */
   #menuBtn{display:block;}
-  @media (min-width:821px){ body.nosb aside{display:none;} }
+  #submenu button i{font-style:normal;width:22px;flex:none;text-align:center;}
+  @media (min-width:821px){
+    body.mini aside{width:64px;padding-left:8px;padding-right:8px;overflow-x:hidden;scrollbar-width:none;}
+    body.mini .brand{justify-content:center;padding-left:0;padding-right:0;}
+    body.mini .brand div,body.mini .lbl,body.mini aside span,body.mini .nav small{display:none;}
+    body.mini .nav,body.mini #submenu button{justify-content:center;padding-left:0;padding-right:0;}
+    body.mini #submenu{margin-left:0;padding-left:0;border-left:0;}
+  }
   #exitBtn{font:800 13px inherit;font-family:inherit;min-height:40px;border-radius:10px;border:1px solid var(--border);background:var(--sub);color:var(--text-strong);cursor:pointer;}
 </style>
 </head>
@@ -111,7 +118,7 @@
   <div class="brand"><img src="icon-192.png" alt=""><div><b>Dashboard</b><span>Multi Brand Jakarta</span></div></div>
   <div class="lbl">MENU</div>
   <div id="menu" style="display:contents"></div>
-  <div id="bawah"><button id="installBtn" type="button">📲 Instal Aplikasi</button><button id="exitBtn" type="button">🚪 Keluar Aplikasi</button></div>
+  <div id="bawah"><button id="installBtn" type="button"title="Instal Aplikasi">📲 <span>Instal Aplikasi</span></button><button id="exitBtn" type="button"title="Keluar Aplikasi">🚪 <span>Keluar Aplikasi</span></button></div>
 </aside>
 <div id="shade"></div>
 <main>
@@ -146,7 +153,7 @@ var MENUS = [
 var menu=document.getElementById('menu'), grid=document.getElementById('grid');
 MENUS.forEach(function(m){
   var a=document.createElement('a'); a.className='nav'+(m.home?' on':'')+(m.soon?' soon':'');
-  a.href=m.soon?'#':'#'+m.id; a.id='nav-'+m.id;
+  a.href=m.soon?'#':'#'+m.id; a.id='nav-'+m.id; a.title=m.title;
   a.innerHTML='<i>'+m.icon+'</i><span>'+m.title+'</span>'+(m.soon?'<small>Segera</small>':'');
   menu.appendChild(a);
   if(m.id==='sales'){ var sm=document.createElement('div'); sm.id='submenu'; menu.appendChild(sm); }
@@ -191,7 +198,9 @@ function copyMenu(){
   var box=document.getElementById('submenu'), src=frame.contentDocument.querySelectorAll('#sidenav button');
   box.textContent='';
   Array.prototype.slice.call(src,2).forEach(function(o){
-    var x=document.createElement('button'); x.type='button'; x.textContent=o.querySelector('i').textContent+' '+o.title;
+    var x=document.createElement('button'); x.type='button'; x.title=o.title;
+    var ic=document.createElement('i'), nm=document.createElement('span');
+    ic.textContent=o.querySelector('i').textContent; nm.textContent=o.title; x.append(ic,nm);
     x.className=o.classList.contains('on')?'on':'';
     x.onclick=function(){ o.click(); body.classList.remove('open'); };
     box.appendChild(x);
@@ -204,18 +213,15 @@ frame.addEventListener('load',function(){
   copyMenu();
 });
 document.getElementById('backBtn').onclick=function(){ location.hash='home'; };
-/* Tombol ☰: di HP membuka laci menu, di laptop menyembunyikan/menampilkan sidebar (pilihan diingat). */
-var SIDEBAR_KEY='dashboardSidebarHidden_v1', menuBtn=document.getElementById('menuBtn');
-var sempit=matchMedia('(max-width:820px)');
-function paintMenuBtn(){ menuBtn.setAttribute('aria-expanded', String(sempit.matches ? body.classList.contains('open') : !body.classList.contains('nosb'))); }
-try{ body.classList.toggle('nosb', localStorage.getItem(SIDEBAR_KEY)==='1'); }catch(e){}
-paintMenuBtn();
+/* Sidebar: otomatis jadi ikon saja saat membuka menu, penuh lagi di Beranda. Tombol ☰ untuk membesarkan/mengecilkan. */
+var menuBtn=document.getElementById('menuBtn'), sempit=matchMedia('(max-width:820px)');
+function paintMenuBtn(){ menuBtn.setAttribute('aria-expanded', String(sempit.matches ? body.classList.contains('open') : !body.classList.contains('mini'))); }
+function autoMini(){ body.classList.toggle('mini', ['#sales','#olah','#stokbot','#sop'].indexOf(location.hash)>-1); paintMenuBtn(); }
+menu.addEventListener('click',function(ev){ if(ev.target.closest('a.nav')) setTimeout(autoMini,0); });
+window.addEventListener('hashchange',autoMini);
+autoMini();
 menuBtn.onclick=function(){
-  if(sempit.matches) body.classList.add('open');
-  else{
-    var hidden=body.classList.toggle('nosb');
-    try{ localStorage.setItem(SIDEBAR_KEY,hidden?'1':'0'); }catch(e){}
-  }
+  if(sempit.matches) body.classList.add('open'); else body.classList.toggle('mini');
   paintMenuBtn();
 };
 document.getElementById('shade').onclick=function(){ body.classList.remove('open'); };
