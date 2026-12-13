@@ -100,6 +100,9 @@
   .panel{border-radius:12px;}
   @media (max-width:820px){ aside{width:250px;} main{padding-left:6px;padding-right:6px;} }
   #bawah{margin-top:auto;flex:none;display:flex;flex-direction:column;gap:8px;padding-top:8px;}
+  /* Sembunyikan sidebar (layar lebar) */
+  #menuBtn{display:block;}
+  @media (min-width:821px){ body.nosb aside{display:none;} }
   #exitBtn{font:800 13px inherit;font-family:inherit;min-height:40px;border-radius:10px;border:1px solid var(--border);background:var(--sub);color:var(--text-strong);cursor:pointer;}
 </style>
 </head>
@@ -113,7 +116,7 @@
 <div id="shade"></div>
 <main>
   <div class="top">
-    <button class="btn" id="menuBtn" type="button" aria-label="Buka menu">☰</button>
+    <button class="btn" id="menuBtn" type="button" aria-label="Tampilkan / sembunyikan menu" title="Tampilkan / sembunyikan menu">☰</button>
     <button class="btn" id="backBtn" type="button" aria-label="Kembali ke beranda">←</button>
     <div class="t"><h1 id="title"></h1><div class="sub" id="subtitle"></div></div>
     <button class="btn" id="themeBtn" type="button"></button>
@@ -201,10 +204,27 @@ frame.addEventListener('load',function(){
   copyMenu();
 });
 document.getElementById('backBtn').onclick=function(){ location.hash='home'; };
-document.getElementById('menuBtn').onclick=function(){ body.classList.add('open'); };
+/* Tombol ☰: di HP membuka laci menu, di laptop menyembunyikan/menampilkan sidebar (pilihan diingat). */
+var SIDEBAR_KEY='dashboardSidebarHidden_v1', menuBtn=document.getElementById('menuBtn');
+var sempit=matchMedia('(max-width:820px)');
+function paintMenuBtn(){ menuBtn.setAttribute('aria-expanded', String(sempit.matches ? body.classList.contains('open') : !body.classList.contains('nosb'))); }
+try{ body.classList.toggle('nosb', localStorage.getItem(SIDEBAR_KEY)==='1'); }catch(e){}
+paintMenuBtn();
+menuBtn.onclick=function(){
+  if(sempit.matches) body.classList.add('open');
+  else{
+    var hidden=body.classList.toggle('nosb');
+    try{ localStorage.setItem(SIDEBAR_KEY,hidden?'1':'0'); }catch(e){}
+  }
+  paintMenuBtn();
+};
 document.getElementById('shade').onclick=function(){ body.classList.remove('open'); };
 window.addEventListener('hashchange',route);
-SB.requireLogin().then(function(){ route(); });
+if(window.SB) SB.requireLogin().then(function(){ route(); });
+else{ /* supa.js tidak termuat: beri tahu pengguna, halaman data tetap tidak dibuka */
+  document.getElementById('title').textContent='Dashboard Multi Brand Jakarta';
+  document.getElementById('subtitle').textContent='Sistem login belum termuat. Buka lewat alamat GitHub Pages, lalu muat ulang.';
+}
 </script>
 <script>
 /* Keluar: coba tutup jendela. Browser sering menolak, jadi tampilkan layar "sudah keluar". */
