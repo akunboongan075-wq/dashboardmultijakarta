@@ -1992,7 +1992,7 @@ function findHeaderRowIndex(rows, markerFirstCell, maxScan){
 // tergantung sumber data POS, jadi dicoba beberapa alias umum; kalau tidak ada satupun yang cocok,
 // rincian per tipe cukup ditampilkan sebagai "kolom tipe barang belum ada di Master Data".
 // STOCK MONITORING tampil di semua mode: file lokal, localhost, maupun GitHub Pages (https). Sheet "Stock" di Master Data ikut dibaca.
-const STOCK_ALLOWED = false; // stok dipindah ke menu Stokbot (stokbot.html)
+const STOCK_ALLOWED = true; // slide STOCK MONITORING ditampilkan di Dashboard Sales
 const ITEM_NAME_ALIASES = ['item_name','item name','item description','article description','nama barang','nama item','material description','item_desc','item_description','article_description','article_desc','article_name','nama_barang','nama_item','tipe','type_name','type','nama_tipe','nama_model','model','model_name','product_name','item_type','deskripsi','description','material_desc','material_description'];
 const INVOICE_ALIASES = ['pos_number','pos number','invoice_no','invoice no','invoice','invoice_number','no_invoice','no invoice','no_nota','no nota','nota','nomor_nota','bill_no','bill no','billing_no','bill_number','receipt_no','receipt no','receipt','trx_no','trx no','transaction_no','transaction_id','transaction no','order_no','order no','order_number','order_id','so_no','so no','sales_order','sales_order_no','doc_no','doc no','document_no','document_number','no_transaksi','no transaksi','nomor_transaksi','pos_no'];
 // Alias nama toko: beberapa nama di data/Target dianggap SATU toko yang sama.
@@ -2282,7 +2282,6 @@ function readMasterWb(u8){
   if (!names) return XLSX.read(u8, {type:'array'});
   const stockName = names.find(n => n.trim().toLowerCase()==='stock') || names.find(n => /stock/i.test(n) && !/target/i.test(n));
   if (!stockName) return XLSX.read(u8, {type:'array'});
-  return XLSX.read(u8, {type:'array', sheets:names.filter(n => n!==stockName)}); // sheet Stock tidak dibaca: lebih cepat
   const wb = XLSX.read(u8, {type:'array', sheets:names.filter(n => n!==stockName)});
   try{
     const sw = XLSX.read(u8, {type:'array', sheets:[stockName], dense:true});
@@ -2846,6 +2845,7 @@ async function autoLoadMaster(){
 /* Auto-load dimatikan supaya dashboard mulai dari 0 data. Ubah ke true bila ingin file master di folder yang sama dibaca otomatis lagi. */
 const AUTO_LOAD_MASTER = true;
 if (AUTO_LOAD_MASTER) window.addEventListener('load', autoLoadMaster);
+if (AUTO_LOAD_MASTER && STOCK_ALLOWED) window.addEventListener('load', autoLoadStock);
 /* ============ TEMPLATE EXCEL MASTER DATA ============
    File .xlsx asli (Master_Data_Jakpus_All_Mounth2_2026.xlsx) disimpan dalam bentuk base64
    di bawah ini, lalu didekode & diunduh apa adanya saat tombol 'Unduh Template Excel' diklik,
@@ -10246,6 +10246,7 @@ function buildAppHTML(){
     + '<div class="row-top">' + renderTopStoreCard(d) + renderTopSalesCard(d) + '</div>'
     + renderSalesAchievementCard(d)
     + renderPaymentCard(d)
+    + renderStockCard(d)
     + renderRacingPopup(d)
     + renderSamIncPopup(d) + renderSamSumPopup(d) + renderSamSchemePopup(d) + renderMotoSchemePopup(d);
 }
